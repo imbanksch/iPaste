@@ -95,6 +95,17 @@ final class ClipboardStore {
         records(limit: 1).first
     }
 
+    func visibleRecordCount() -> Int {
+        queue.sync {
+            let sql = "SELECT COUNT(*) FROM clipboard_records WHERE deleted_at IS NULL;"
+            var statement: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return 0 }
+            defer { sqlite3_finalize(statement) }
+            guard sqlite3_step(statement) == SQLITE_ROW else { return 0 }
+            return Int(sqlite3_column_int(statement, 0))
+        }
+    }
+
     func plainPayload(for record: ClipboardRecord) -> Data? {
         guard let payload = record.encryptedPayload else { return nil }
         return (try? encryption.decrypt(payload)) ?? payload
@@ -152,6 +163,7 @@ final class ClipboardStore {
     func clearAll() {
         queue.sync {
             sqlite3_exec(db, "DELETE FROM clipboard_records;", nil, nil, nil)
+            sqlite3_exec(db, "VACUUM;", nil, nil, nil)
             try? FileManager.default.removeItem(at: AppPaths.imageDirectory)
             try? FileManager.default.removeItem(at: AppPaths.thumbnailDirectory)
             AppPaths.prepareDirectories()
@@ -161,6 +173,21 @@ final class ClipboardStore {
     func cleanExpiredRecords(retentionDays: Int) {
         queue.sync {
             let cutoff = Date().addingTimeInterval(-Double(retentionDays) * 24 * 60 * 60)
+            let selectSQL = """
+            SELECT image_original_path, image_thumbnail_path
+            FROM clipboard_records
+            WHERE is_pinned = 0 AND created_at < ?;
+            """
+            var select: OpaquePointer?
+            if sqlite3_prepare_v2(db, selectSQL, -1, &select, nil) == SQLITE_OK {
+                sqlite3_bind_double(select, 1, cutoff.timeIntervalSince1970)
+                while sqlite3_step(select) == SQLITE_ROW {
+                    removeLocalFile(at: columnText(select, 0))
+                    removeLocalFile(at: columnText(select, 1))
+                }
+            }
+            sqlite3_finalize(select)
+
             let sql = "DELETE FROM clipboard_records WHERE is_pinned = 0 AND created_at < ?;"
             var statement: OpaquePointer?
             guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return }
@@ -236,6 +263,11 @@ final class ClipboardStore {
             deletedAt: deletedValue
         )
     }
+}
+
+private func removeLocalFile(at path: String?) {
+    guard let path, !path.isEmpty else { return }
+    try? FileManager.default.removeItem(atPath: path)
 }
 
 private func bindText(_ statement: OpaquePointer?, _ index: Int32, _ value: String) {

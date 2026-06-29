@@ -9,6 +9,7 @@ final class AppSettingsStore: ObservableObject {
     @Published var maxTextBytes: Int { didSet { defaults.set(maxTextBytes, forKey: Keys.maxTextBytes) } }
     @Published var ignoreWhitespaceOnly: Bool { didSet { defaults.set(ignoreWhitespaceOnly, forKey: Keys.ignoreWhitespaceOnly) } }
     @Published var retentionDays: Int { didSet { defaults.set(retentionDays, forKey: Keys.retentionDays) } }
+    @Published var autoCleanupEnabled: Bool { didSet { defaults.set(autoCleanupEnabled, forKey: Keys.autoCleanupEnabled) } }
     @Published var encryptionEnabled: Bool { didSet { defaults.set(encryptionEnabled, forKey: Keys.encryptionEnabled) } }
     @Published var launchAtLoginEnabled: Bool { didSet { defaults.set(launchAtLoginEnabled, forKey: Keys.launchAtLoginEnabled) } }
     @Published var showPanelShortcut: GlobalShortcut { didSet { defaults.set(GlobalShortcutCodec.encode(showPanelShortcut), forKey: Keys.showPanelShortcut) } }
@@ -59,6 +60,7 @@ final class AppSettingsStore: ObservableObject {
         maxTextBytes = defaults.object(forKey: Keys.maxTextBytes) as? Int ?? 50 * 1024
         ignoreWhitespaceOnly = defaults.object(forKey: Keys.ignoreWhitespaceOnly) as? Bool ?? true
         retentionDays = defaults.object(forKey: Keys.retentionDays) as? Int ?? 7
+        autoCleanupEnabled = defaults.object(forKey: Keys.autoCleanupEnabled) as? Bool ?? true
         encryptionEnabled = defaults.object(forKey: Keys.encryptionEnabled) as? Bool ?? false
         launchAtLoginEnabled = defaults.object(forKey: Keys.launchAtLoginEnabled) as? Bool ?? false
         showPanelShortcut = GlobalShortcutCodec.decode(defaults.string(forKey: Keys.showPanelShortcut) ?? "", fallback: .showPanelDefault)
@@ -79,6 +81,7 @@ private enum Keys {
     static let maxTextBytes = "maxTextBytes"
     static let ignoreWhitespaceOnly = "ignoreWhitespaceOnly"
     static let retentionDays = "retentionDays"
+    static let autoCleanupEnabled = "autoCleanupEnabled"
     static let encryptionEnabled = "encryptionEnabled"
     static let encryptionDefaultOffMigrationDone = "encryptionDefaultOffMigrationDone"
     static let launchAtLoginEnabled = "launchAtLoginEnabled"

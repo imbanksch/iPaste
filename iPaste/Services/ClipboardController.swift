@@ -7,6 +7,15 @@ enum ClipboardFeedbackKind {
     case warning
 }
 
+struct StorageUsageSummary: Equatable {
+    var visibleRecordCount: Int = 0
+    var diskUsageBytes: Int64 = 0
+
+    var displayText: String {
+        "本地已保存：\(visibleRecordCount) 条记录，占用 \(AppPaths.formattedByteCount(diskUsageBytes))"
+    }
+}
+
 @MainActor
 final class ClipboardController: ObservableObject {
     @Published var records: [ClipboardRecord] = []
@@ -17,6 +26,7 @@ final class ClipboardController: ObservableObject {
     @Published var selectedRecordID: String?
     @Published var feedbackMessage: String?
     @Published var feedbackKind: ClipboardFeedbackKind = .copied
+    @Published var storageUsage = StorageUsageSummary()
 
     let store: ClipboardStore
     let settings: AppSettingsStore
@@ -29,6 +39,13 @@ final class ClipboardController: ObservableObject {
 
     func reload() {
         records = store.records(search: searchText)
+    }
+
+    func reloadStorageUsage() {
+        storageUsage = StorageUsageSummary(
+            visibleRecordCount: store.visibleRecordCount(),
+            diskUsageBytes: AppPaths.directorySize()
+        )
     }
 
     func copy(_ record: ClipboardRecord) {
@@ -76,16 +93,19 @@ final class ClipboardController: ObservableObject {
     func delete(_ record: ClipboardRecord) {
         store.softDelete(id: record.id)
         reload()
+        reloadStorageUsage()
     }
 
     func clearAll() {
         store.clearAll()
         reload()
+        reloadStorageUsage()
     }
 
     func cleanExpired() {
         store.cleanExpiredRecords(retentionDays: settings.retentionDays)
         reload()
+        reloadStorageUsage()
     }
 
     func resetFeedback() {

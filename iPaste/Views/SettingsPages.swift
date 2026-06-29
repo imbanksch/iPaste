@@ -239,12 +239,22 @@ struct DataManagementView: View {
         VStack(alignment: .leading, spacing: 16) {
             Form {
                 Section("自动清理") {
+                    Toggle("自动清理过期记录", isOn: $settings.autoCleanupEnabled)
                     Picker("保留周期", selection: $settings.retentionDays) {
                         Text("7 天").tag(7)
                         Text("30 天").tag(30)
                         Text("90 天").tag(90)
                     }
+                    Text("开启后，iPaste 启动时会删除超过保留周期的普通记录，置顶记录不会被自动删除。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     Button("立即清理过期记录") { controller.cleanExpired() }
+                }
+                Section("本地占用") {
+                    Text(controller.storageUsage.displayText)
+                    Text("统计范围为本机 Application Support 中的 iPaste 数据目录，包括数据库、图片原图、缩略图和其他本地文件。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 Section("本地加密") {
                     Toggle("启用 AES 本地加密", isOn: $settings.encryptionEnabled)
@@ -275,7 +285,10 @@ struct DataManagementView: View {
         }
         .padding()
         .navigationTitle("数据管理")
-        .onAppear { controller.reload() }
+        .onAppear {
+            controller.reload()
+            controller.reloadStorageUsage()
+        }
         .confirmationDialog("确认清空全部剪贴历史？", isPresented: $showClearConfirm) {
             Button("清空全部历史", role: .destructive) { controller.clearAll() }
             Button("取消", role: .cancel) {}
@@ -344,6 +357,7 @@ struct BackupView: View {
         do {
             try BackupService.shared.importJSON(from: url, store: controller.store, encrypted: settings.encryptionEnabled)
             controller.reload()
+            controller.reloadStorageUsage()
             message = "导入完成"
         } catch {
             message = "导入失败：\(error.localizedDescription)"

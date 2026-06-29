@@ -21,7 +21,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         configureShortcuts()
         controller.reload()
         monitor.start()
-        store.cleanExpiredRecords(retentionDays: settings.retentionDays)
+        if settings.autoCleanupEnabled {
+            store.cleanExpiredRecords(retentionDays: settings.retentionDays)
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
